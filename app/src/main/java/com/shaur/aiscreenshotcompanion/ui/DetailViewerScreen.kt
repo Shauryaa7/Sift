@@ -3,6 +3,8 @@ package com.shaur.aiscreenshotcompanion.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,14 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,15 +70,16 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.shaur.aiscreenshotcompanion.data.local.entity.ScreenshotEntity
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccent
-import com.shaur.aiscreenshotcompanion.ui.theme.GlassBackground
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassBgPrimary
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassBgSecondary
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassBorder
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassFavorite
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurface
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurfaceSecondary
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurfaceTertiary
-import com.shaur.aiscreenshotcompanion.ui.theme.GlassPane
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassPaneElevated
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassSheetSurface
+import com.shaur.aiscreenshotcompanion.ui.theme.SiftBackground
 import com.shaur.aiscreenshotcompanion.util.MediaStoreActions
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -97,6 +101,18 @@ fun DetailViewerScreen(
     var showInfo by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var detailVisible by remember(screenshot?.mediaStoreId) { mutableStateOf(false) }
+    LaunchedEffect(screenshot?.mediaStoreId) { detailVisible = true }
+    val detailScale by animateFloatAsState(
+        targetValue = if (detailVisible) 1f else 0.985f,
+        animationSpec = tween(180),
+        label = "detailEntrance"
+    )
+    val detailAlpha by animateFloatAsState(
+        targetValue = if (detailVisible) 1f else 0f,
+        animationSpec = tween(180),
+        label = "detailFade"
+    )
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -109,14 +125,22 @@ fun DetailViewerScreen(
         date?.let { SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(it) }.orEmpty()
     }
 
-    GlassBackground(modifier.fillMaxSize()) {
+    SiftBackground(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = detailScale
+                scaleY = detailScale
+                alpha = detailAlpha
+            }
+    ) {
         Scaffold(
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                /* ── Frosted glass top bar ── */
+                /* ── Viewer top bar ── */
                 Surface(
-                    color = GlassPane,
+                    color = GlassBgPrimary,
                     border = BorderStroke(1.dp, GlassBorder)
                 ) {
                     Row(
@@ -132,7 +156,7 @@ fun DetailViewerScreen(
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
+                                Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = if (showOcrText) "Back to screenshot" else "Back to gallery",
                                 tint = GlassOnSurface
                             )
@@ -153,14 +177,14 @@ fun DetailViewerScreen(
                                 onFavoriteChange(screenshot.mediaStoreId, !screenshot.isFavorite)
                             }) {
                                 Icon(
-                                    if (screenshot.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    if (screenshot.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                                     contentDescription = if (screenshot.isFavorite) "Remove favorite" else "Add favorite",
                                     tint = if (screenshot.isFavorite) GlassFavorite else GlassOnSurface
                                 )
                             }
                             Box {
                                 IconButton(onClick = { showMenu = true }) {
-                                    Icon(Icons.Default.MoreVert, "More actions", tint = GlassOnSurface)
+                                    Icon(Icons.Outlined.MoreVert, "More actions", tint = GlassOnSurface)
                                 }
                                 DropdownMenu(
                                     expanded = showMenu,
@@ -168,12 +192,12 @@ fun DetailViewerScreen(
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text("Copy text") },
-                                        leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                                         onClick = { showMenu = false; showOcrText = true }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Share image") },
-                                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                         onClick = {
                                             showMenu = false
                                             screenshot.let { item ->
@@ -190,7 +214,7 @@ fun DetailViewerScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Open with…") },
-                                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                         onClick = {
                                             showMenu = false
                                             runCatching {
@@ -215,12 +239,12 @@ fun DetailViewerScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Screenshot info") },
-                                        leadingIcon = { Icon(Icons.Default.Info, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Info, null) },
                                         onClick = { showMenu = false; showInfo = true }
                                     )
                                     DropdownMenuItem(
                                         text = { Text("Delete screenshot") },
-                                        leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null) },
                                         onClick = { showMenu = false; showDeleteConfirm = true }
                                     )
                                 }
@@ -295,17 +319,17 @@ fun DetailViewerScreen(
                         .padding(innerPadding)
                         .padding(bottom = 16.dp)
                 ) {
-                    /* ── Glass image container ── */
+                    /* ── Screenshot frame ── */
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .padding(horizontal = 12.dp, vertical = 12.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(GlassPane)
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(GlassBgSecondary)
                             .border(
                                 BorderStroke(1.dp, GlassBorder),
-                                RoundedCornerShape(20.dp)
+                                RoundedCornerShape(16.dp)
                             )
                             .onSizeChanged { viewport = it },
                         contentAlignment = Alignment.Center
@@ -359,16 +383,16 @@ fun DetailViewerScreen(
                         )
                     }
 
-                    /* ── Glass info card ── */
+                    /* ── Screenshot metadata ── */
                     Surface(
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = GlassPaneElevated,
                         border = BorderStroke(1.dp, GlassBorder)
                     ) {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                             Text(
                                 "Added to library",
                                 style = MaterialTheme.typography.labelMedium,
@@ -463,7 +487,7 @@ private fun InfoRow(label: String, value: String?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {

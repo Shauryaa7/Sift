@@ -1,5 +1,9 @@
 package com.shaur.aiscreenshotcompanion
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,6 +35,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -39,14 +46,16 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.ImageSearch
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -83,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -93,6 +103,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import coil.compose.SubcomposeAsyncImage
@@ -108,8 +119,9 @@ import com.shaur.aiscreenshotcompanion.ui.MainViewModel
 import com.shaur.aiscreenshotcompanion.ui.SortOption
 import com.shaur.aiscreenshotcompanion.ui.theme.AIScreenshotCompanionTheme
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccent
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccentBorder
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccentDim
-import com.shaur.aiscreenshotcompanion.ui.theme.GlassBackground
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccentFill
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassBgPrimary
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassBorder
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassFavorite
@@ -119,7 +131,9 @@ import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurfaceTertiary
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassPane
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassPaneElevated
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassPaneInput
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassPaneSelected
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassSheetSurface
+import com.shaur.aiscreenshotcompanion.ui.theme.SiftBackground
 import com.shaur.aiscreenshotcompanion.util.DeleteAttempt
 import com.shaur.aiscreenshotcompanion.util.MediaStoreActions
 import com.shaur.aiscreenshotcompanion.util.NotificationHelper
@@ -282,8 +296,8 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         return
     }
 
-    /* ── Glass background with gradient orbs ── */
-    GlassBackground(modifier) {
+    /* ── Solid graphite canvas ── */
+    SiftBackground(modifier) {
         if (hasPermission && screenshots.isNotEmpty()) {
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
@@ -297,6 +311,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         screenshot = screenshot,
                         selectionMode = selectionMode,
                         selected = screenshot.mediaStoreId in selectedIds,
+                        modifier = Modifier.animateItem(),
                         onClick = { if (selectionMode) viewModel.toggleSelected(screenshot.mediaStoreId) else viewModel.selectScreenshot(screenshot.mediaStoreId) }
                     )
                 }
@@ -385,7 +400,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 }
 
 /* ════════════════════════════════════════════════════════
- *  Library header — frosted glass bar with search + chips
+ *  Library header with search and filters
  * ════════════════════════════════════════════════════════ */
 @Composable
 private fun LibraryHeader(
@@ -403,13 +418,30 @@ private fun LibraryHeader(
     modifier: Modifier = Modifier
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
+    val searchInteractions = remember { MutableInteractionSource() }
+    val searchFocused by searchInteractions.collectIsFocusedAsState()
+    val searchSurface by animateColorAsState(
+        targetValue = if (searchFocused) GlassPaneSelected else GlassPaneInput,
+        animationSpec = tween(160),
+        label = "searchSurface"
+    )
+    val searchIconColor by animateColorAsState(
+        targetValue = if (searchFocused) GlassAccent else GlassOnSurfaceSecondary,
+        animationSpec = tween(160),
+        label = "searchIcon"
+    )
+    val searchRadius by animateDpAsState(
+        targetValue = if (searchFocused) 12.dp else 10.dp,
+        animationSpec = tween(160),
+        label = "searchRadius"
+    )
 
     Surface(
         modifier.fillMaxWidth(),
         color = GlassPane,
         border = BorderStroke(1.dp, GlassBorder)
     ) {
-        Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
 
             /* ── Title row ── */
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -417,20 +449,21 @@ private fun LibraryHeader(
                     Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(GlassAccent),
+                        .background(GlassAccentFill)
+                        .border(1.dp, GlassAccentBorder, RoundedCornerShape(10.dp)),
                     Alignment.Center
                 ) {
                     Text(
                         "S",
-                        color = GlassBgPrimary,
+                        color = GlassAccent,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     if (selectionMode) "$selectionCount selected" else "Sift",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = GlassOnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -440,10 +473,11 @@ private fun LibraryHeader(
                 /* Sort dropdown */
                 Box {
                     TextButton(onClick = { showSortMenu = true }) {
-                        Text(
-                            if (sortOption == SortOption.NEWEST) "Newest" else "Oldest",
-                            color = GlassOnSurfaceSecondary
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.AutoMirrored.Outlined.Sort, null, tint = GlassOnSurfaceSecondary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (sortOption == SortOption.NEWEST) "Newest" else "Oldest", color = GlassOnSurfaceSecondary)
+                        }
                     }
                     DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                         DropdownMenuItem(text = { Text("Newest first") }, onClick = { showSortMenu = false; onSortSelected(SortOption.NEWEST) })
@@ -459,26 +493,27 @@ private fun LibraryHeader(
                 }
                 if (!selectionMode) {
                     IconButton(onClick = onSettingsClick) {
-                        Icon(Icons.Default.Settings, "Settings", tint = GlassOnSurfaceSecondary)
+                        Icon(Icons.Outlined.Settings, "Settings", tint = GlassOnSurfaceSecondary, modifier = Modifier.size(21.dp))
                     }
                 }
             }
 
-            /* ── Glass search field ── */
+            /* ── Search field ── */
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 placeholder = { Text("Search screenshots", color = GlassOnSurfaceTertiary) },
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = GlassAccent) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null, tint = searchIconColor, modifier = Modifier.size(20.dp)) },
                 trailingIcon = if (query.isNotEmpty()) {
-                    { IconButton(onClick = onClearQuery) { Icon(Icons.Default.Clear, "Clear search", tint = GlassOnSurfaceSecondary) } }
+                    { IconButton(onClick = onClearQuery) { Icon(Icons.Outlined.Clear, "Clear search", tint = GlassOnSurfaceSecondary, modifier = Modifier.size(20.dp)) } }
                 } else null,
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(searchRadius),
+                interactionSource = searchInteractions,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = GlassPaneInput,
-                    unfocusedContainerColor = GlassPaneInput,
+                    focusedContainerColor = searchSurface,
+                    unfocusedContainerColor = searchSurface,
                     focusedBorderColor = GlassAccent,
                     unfocusedBorderColor = GlassBorder,
                     focusedTextColor = GlassOnSurface,
@@ -487,19 +522,29 @@ private fun LibraryHeader(
                 )
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
 
-            /* ── Glass filter chips ── */
+            /* ── Filter chips ── */
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 lazyRowItems(
                     listOf(
                         FilterOption.ALL to "All",
                         FilterOption.TODAY to "Today",
-                        FilterOption.THIS_WEEK to "This Week",
+                        FilterOption.THIS_WEEK to "This week",
                         FilterOption.FAVORITES to "Favorites"
                     )
                 ) { (filter, label) ->
                     val selected = selectedFilter == filter
+                    val chipBackground by animateColorAsState(
+                        targetValue = if (selected) GlassAccent else GlassPane,
+                        animationSpec = tween(160),
+                        label = "filterBackground"
+                    )
+                    val chipLabel by animateColorAsState(
+                        targetValue = if (selected) GlassBgPrimary else GlassOnSurface,
+                        animationSpec = tween(160),
+                        label = "filterLabel"
+                    )
                     FilterChip(
                         selected,
                         { onFilterSelected(filter) },
@@ -511,10 +556,10 @@ private fun LibraryHeader(
                         },
                         shape = RoundedCornerShape(12.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = GlassAccent,
-                            selectedLabelColor = GlassBgPrimary,
-                            containerColor = GlassPane,
-                            labelColor = GlassOnSurface
+                            selectedContainerColor = chipBackground,
+                            selectedLabelColor = chipLabel,
+                            containerColor = chipBackground,
+                            labelColor = chipLabel
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             true,
@@ -524,6 +569,7 @@ private fun LibraryHeader(
                     )
                 }
             }
+
         }
     }
 }
@@ -548,17 +594,34 @@ private fun LibraryState(
             .padding(top = topPadding, start = 24.dp, end = 24.dp, bottom = 24.dp),
         Alignment.Center
     ) {
-        if (hasPermission && !loaded) {
-            CircularProgressIndicator(color = GlassAccent)
-        } else {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = GlassPane),
-                border = BorderStroke(1.dp, GlassBorder)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = GlassPane),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, GlassBorder),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                if (hasPermission && !loaded) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = GlassAccentDim, strokeWidth = 2.dp)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Loading your library", style = MaterialTheme.typography.titleMedium, color = GlassOnSurface)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Your screenshots will appear here.", style = MaterialTheme.typography.bodyMedium, color = GlassOnSurfaceSecondary, textAlign = TextAlign.Center)
+                } else {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GlassAccentFill)
+                            .border(1.dp, GlassAccentBorder, RoundedCornerShape(12.dp)),
+                        Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.ImageSearch, null, tint = GlassAccent, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.height(16.dp))
                     val title = when {
                         !hasPermission && isPartialPermission -> "More access needed"
                         !hasPermission -> "Let Sift find your screenshots"
@@ -579,7 +642,7 @@ private fun LibraryState(
                     Text(title, style = MaterialTheme.typography.titleLarge, color = GlassOnSurface, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
                     Text(body, style = MaterialTheme.typography.bodyMedium, color = GlassOnSurfaceSecondary, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     if (!hasPermission) Button(onClick = onPermissionClick) { Text(if (isPartialPermission) "Open app settings" else "Allow photo access") }
                     if (hasPermission && query.isNotBlank()) TextButton(onClick = onClearSearch) { Text("Clear search") }
                 }
@@ -595,7 +658,7 @@ private fun LibraryState(
 private fun SettingsSheet(hasPermission: Boolean, isPartialPermission: Boolean, onManagePermissions: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
         Text("Settings", style = MaterialTheme.typography.titleLarge, color = GlassOnSurface)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text("Photo access", style = MaterialTheme.typography.titleMedium, color = GlassOnSurface)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -619,7 +682,7 @@ private fun SettingsSheet(hasPermission: Boolean, isPartialPermission: Boolean, 
 }
 
 /* ════════════════════════════════════════════════════════
- *  Bulk-action bar — floating glass pill
+ *  Bulk-action bar
  * ════════════════════════════════════════════════════════ */
 @Composable
 private fun BulkActionBar(
@@ -633,7 +696,7 @@ private fun BulkActionBar(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = GlassPaneElevated,
         border = BorderStroke(1.dp, GlassBorder)
     ) {
@@ -644,25 +707,26 @@ private fun BulkActionBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onShare) { Icon(Icons.Default.Share, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Share", color = GlassOnSurface) }
-            TextButton(onClick = onDelete) { Icon(Icons.Default.Delete, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Delete", color = GlassOnSurface) }
-            TextButton(onClick = onFavorite) { Icon(Icons.Default.Favorite, null, tint = GlassFavorite); Spacer(Modifier.width(4.dp)); Text("Favorite", color = GlassOnSurface) }
-            TextButton(onClick = onCopyText) { Icon(Icons.Default.ContentCopy, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Copy OCR", color = GlassOnSurface) }
+            TextButton(onClick = onShare) { Icon(Icons.Outlined.Share, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Share", color = GlassOnSurface) }
+            TextButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Delete", color = GlassOnSurface) }
+            TextButton(onClick = onFavorite) { Icon(Icons.Outlined.FavoriteBorder, null, tint = GlassFavorite); Spacer(Modifier.width(4.dp)); Text("Favorite", color = GlassOnSurface) }
+            TextButton(onClick = onCopyText) { Icon(Icons.Outlined.ContentCopy, null, tint = GlassOnSurface); Spacer(Modifier.width(4.dp)); Text("Copy OCR", color = GlassOnSurface) }
         }
     }
 }
 
 /* ════════════════════════════════════════════════════════
- *  Screenshot grid item — glass card
+ *  Screenshot grid item
  * ════════════════════════════════════════════════════════ */
 @Composable
 fun ScreenshotGridItem(
     screenshot: ScreenshotEntity,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     val date = remember(screenshot.dateAdded) { Date(screenshot.dateAdded * 1000L) }
     val imageAspect = remember(screenshot.width, screenshot.height) {
@@ -671,16 +735,28 @@ fun ScreenshotGridItem(
         else .75f
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = tween(110),
+        label = "cardPress"
+    )
+
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth().graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        },
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = GlassPane),
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
             if (selected) GlassAccent else GlassBorder
         ),
-        elevation = CardDefaults.cardElevation(0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp, pressedElevation = 0.dp)
     ) {
         Column {
             /* ── Image well ── */
@@ -689,7 +765,7 @@ fun ScreenshotGridItem(
                     .fillMaxWidth()
                     .aspectRatio(imageAspect)
                     .heightIn(max = 260.dp)
-                    .background(GlassPaneInput),
+                    .background(GlassBgPrimary),
                 Alignment.Center
             ) {
                 SubcomposeAsyncImage(
@@ -716,13 +792,13 @@ fun ScreenshotGridItem(
                 /* Favorite badge */
                 if (screenshot.isFavorite) {
                     Icon(
-                        Icons.Default.Favorite,
+                        Icons.Outlined.FavoriteBorder,
                         "Favorite",
                         tint = GlassFavorite,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(8.dp)
-                            .size(18.dp)
+                            .size(19.dp)
                     )
                 }
 
@@ -739,7 +815,7 @@ fun ScreenshotGridItem(
                         Alignment.Center
                     ) {
                         if (selected) Icon(
-                            Icons.Default.Check,
+                            Icons.Outlined.Check,
                             "Selected",
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
@@ -749,32 +825,48 @@ fun ScreenshotGridItem(
             }
 
             /* ── Metadata ── */
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
                 Text(
                     screenshot.fileName,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = GlassOnSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.MiddleEllipsis
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${dateFormat.format(date)} · ${timeFormat.format(date)}",
+                        dateFormat.format(date),
                         style = MaterialTheme.typography.labelMedium,
                         color = GlassOnSurfaceSecondary,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        timeFormat.format(date),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GlassOnSurfaceTertiary,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (screenshot.ocrStatus == "COMPLETED") {
-                        Text(
-                            "OCR",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = GlassAccent
-                        )
+                        Box(
+                            Modifier
+                                .padding(start = 6.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(GlassAccentFill)
+                                .border(1.dp, GlassAccentBorder, RoundedCornerShape(5.dp))
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                "OCR",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                                fontWeight = FontWeight.Medium,
+                                color = GlassAccent
+                            )
+                        }
                     }
                 }
             }

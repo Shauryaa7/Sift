@@ -8,7 +8,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val GlassColorScheme = darkColorScheme(
+private val SiftColorScheme = darkColorScheme(
     primary            = GlassAccent,
     secondary          = GlassAccentDim,
     tertiary           = GlassWarning,
@@ -22,7 +22,7 @@ private val GlassColorScheme = darkColorScheme(
     onSurface          = GlassOnSurface,
     onSurfaceVariant   = GlassOnSurfaceSecondary,
     error              = GlassError,
-    onError            = GlassOnSurface
+    onError            = GlassBgPrimary
 )
 
 @Composable
@@ -33,14 +33,14 @@ fun AIScreenshotCompanionTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            // Light icons on the dark glass background
+            // Light system icons on Sift's dark graphite background.
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
             WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
         }
     }
 
     MaterialTheme(
-        colorScheme = GlassColorScheme,
+        colorScheme = SiftColorScheme,
         typography  = Typography,
         content     = content
     )

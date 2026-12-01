@@ -1,6 +1,9 @@
 package com.shaur.aiscreenshotcompanion.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboardManager
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassAccent
+import com.shaur.aiscreenshotcompanion.ui.theme.GlassBorder
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurface
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurfaceSecondary
 import com.shaur.aiscreenshotcompanion.ui.theme.GlassOnSurfaceTertiary
@@ -84,12 +88,13 @@ fun OcrTextScreen(
                 )
                 Spacer(Modifier.height(12.dp))
 
-                /* ── Glass text container ── */
+                /* ── Recognized text ── */
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .background(GlassPane, MaterialTheme.shapes.large)
+                        .background(GlassPane, RoundedCornerShape(16.dp))
+                        .border(BorderStroke(1.dp, GlassBorder), RoundedCornerShape(16.dp))
                         .padding(16.dp)
                 ) {
                     BasicTextField(
@@ -100,7 +105,7 @@ fun OcrTextScreen(
                             color = GlassOnSurface,
                             fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                             lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.Default
                         ),
                         modifier = Modifier
                             .fillMaxSize()
@@ -155,7 +160,10 @@ private fun OcrStatusCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
+            .padding(vertical = 24.dp)
+            .background(GlassPane, RoundedCornerShape(16.dp))
+            .border(BorderStroke(1.dp, GlassBorder), RoundedCornerShape(16.dp))
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = GlassOnSurface)

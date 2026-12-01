@@ -60,22 +60,20 @@ Instead of scrolling endlessly through your gallery, Sift helps you find the scr
 
 ## 📥 Installation
 
-No downloadable APK release has been published yet. When one is available, it will be listed in the [Releases](../../releases) section.
+1. Go to the [Releases](../../releases) section of this repository.
+2. When v2.0 is published, download `Sift-v2.0.apk` from the Releases section.
+3. Open the downloaded APK on your Android device.
+4. Allow installation from this source if Android asks for permission.
+5. Complete the installation and launch **Sift**.
 
 **Requirements:** Android 8.0 (API 26) or later.
 
-### Build from source
-
-1. Clone this repository and open it in Android Studio, or use the Gradle wrapper from the project root.
-2. Install the Android SDK platform required by the project (API 37) if it is not already installed.
-3. Use JDK 25. The committed Gradle daemon configuration requests JDK 25, and the Gradle wrapper downloads the configured Gradle distribution.
-4. Build a debug APK with `./gradlew :app:assembleDebug` on macOS/Linux or `gradlew.bat :app:assembleDebug` on Windows.
-5. Find the APK at `app/build/outputs/apk/debug/app-debug.apk` and install it on an Android device.
+> Sift is distributed as an APK. You do not need Android Studio to install or use the app.
 
 ## 🚀 Usage
 
 1. Install and launch Sift on your Android device.
-2. Grant full photo-library access for Sift's current library-wide indexing and background screenshot detection. On Android 14 and later, selected-photo-only access is not sufficient for this workflow.
+2. Grant the required permissions for screenshot access and detection.
 3. Take screenshots as you normally would.
 4. Sift detects new screenshots and processes them locally.
 5. Browse your screenshot collection in the gallery.
