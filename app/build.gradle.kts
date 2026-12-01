@@ -8,6 +8,17 @@ plugins {
     alias(libs.plugins.kotlin.kapt)
 }
 
+val releaseStoreFile = providers.gradleProperty("SIFT_UPLOAD_STORE_FILE")
+val releaseStorePassword = providers.gradleProperty("SIFT_UPLOAD_STORE_PASSWORD")
+val releaseKeyAlias = providers.gradleProperty("SIFT_UPLOAD_KEY_ALIAS")
+val releaseKeyPassword = providers.gradleProperty("SIFT_UPLOAD_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { it.isPresent }
+
 android {
     namespace = "com.shaur.aiscreenshotcompanion"
     compileSdk {
@@ -24,8 +35,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile.get())
+                storePassword = releaseStorePassword.get()
+                keyAlias = releaseKeyAlias.get()
+                keyPassword = releaseKeyPassword.get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = false
             }
