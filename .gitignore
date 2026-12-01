@@ -1,0 +1,25 @@
+*.iml
+/.idea/
+.gradle/
+/local.properties
+.DS_Store
+Thumbs.db
+**/build/
+**/.gradle/
+**/.cxx/
+**/.externalNativeBuild/
+captures/
+*.log
+*.apk
+*.aab
+
+# Local signing configuration and private signing artifacts
+key.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Project-specific temporary output
+/.gradle-tmp

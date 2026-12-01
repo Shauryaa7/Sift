@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Sift</string>
+    <string name="home_title">Your screenshots, ready to understand.</string>
+    <string name="home_subtitle">Screenshot organization and search will appear here as the foundation grows.</string>
+</resources>
